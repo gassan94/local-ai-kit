@@ -1,0 +1,8 @@
+{
+  "name": "local-ai-mcp",
+  "private": true,
+  "description": "MCP servers used by the local agents (OpenCode, claude-local). Installed here, not globally.",
+  "dependencies": {
+    "mcp-searxng": "2.12.0"
+  }
+}

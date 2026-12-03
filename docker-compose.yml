@@ -1,0 +1,80 @@
+# Local AI stack: Ollama (GPU) + Open WebUI + SearXNG (web search).
+# Every port is bound to 127.0.0.1. Tunables are in .env.
+# All state lives in this folder: ./data (models, chats), ./searxng (config).
+# Containers run as your UID/GID (LOCAL_UID/LOCAL_GID in .env) so the files are yours.
+name: local-ai
+
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
+    container_name: local-ai-ollama
+    restart: unless-stopped
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /data
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"          # inside the container; the host-side binding is 127.0.0.1
+      HOME: /data                            # ollama keys/state -> ./data/ollama/.ollama
+      OLLAMA_MODELS: /data/models            # model blobs       -> ./data/ollama/models
+      OLLAMA_FLASH_ATTENTION: ${OLLAMA_FLASH_ATTENTION:-1}
+      OLLAMA_KV_CACHE_TYPE: ${OLLAMA_KV_CACHE_TYPE:-q8_0}
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-32768}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+    volumes:
+      - ./data/ollama:/data
+      - ./modelfiles:/modelfiles:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:${OPEN_WEBUI_IMAGE_TAG:-main}
+    container_name: local-ai-open-webui
+    restart: unless-stopped
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    ports:
+      - "127.0.0.1:${OPEN_WEBUI_PORT:-3000}:8080"
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      HOME: /app/backend/data                # caches land in ./data/open-webui, not inside the image
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?set WEBUI_SECRET_KEY in .env}   # else start.sh writes it into /app (root-only)
+      # Web search through the bundled SearXNG. These are persistent config
+      # vars: after the first start, the Admin Panel values take precedence.
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://searxng:8080/search
+      WEB_SEARCH_RESULT_COUNT: 5
+      WEB_SEARCH_CONCURRENT_REQUESTS: 5
+    volumes:
+      - ./data/open-webui:/app/backend/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+      searxng:
+        condition: service_started
+
+  searxng:
+    image: searxng/searxng:${SEARXNG_IMAGE_TAG:-latest}
+    container_name: local-ai-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-8080}:8080"   # host-side agents (MCP) use this
+    environment:
+      SEARXNG_BASE_URL: http://localhost:${SEARXNG_PORT:-8080}/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}
+      FORCE_OWNERSHIP: "false"               # don't chown ./searxng to the container user (it only reads settings.yml)
+    volumes:
+      - ./searxng:/etc/searxng

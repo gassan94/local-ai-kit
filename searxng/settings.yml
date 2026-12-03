@@ -1,0 +1,42 @@
+# SearXNG for local-ai. Used by Open WebUI (in Docker: http://searxng:8080)
+# and by the terminal agents through mcp-searxng (on the host: http://127.0.0.1:8080).
+# The secret key comes from SEARXNG_SECRET in .env.
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "local-ai search"
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "en"
+  formats:
+    - html
+    - json        # required: Open WebUI and mcp-searxng use the JSON API
+
+server:
+  limiter: false  # only local clients; the bot limiter would block API calls
+  image_proxy: true
+  method: "GET"
+
+ui:
+  static_use_hash: true
+  default_theme: simple
+
+engines:
+  - name: duckduckgo
+    disabled: false
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: wikipedia
+    disabled: false
+  - name: github
+    disabled: false
+  - name: stackoverflow
+    disabled: false
+  - name: reddit
+    disabled: false

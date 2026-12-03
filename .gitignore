@@ -1,0 +1,9 @@
+.env
+data/
+modelfiles/
+agents/opencode/
+agents/claude/*
+!agents/claude/settings.json
+agents/mcp/node_modules/
+bench/
+__pycache__/

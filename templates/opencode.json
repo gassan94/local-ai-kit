@@ -1,0 +1,62 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  "model": "ollama/qwen-agent",
+  "small_model": "ollama/gemma-fast",
+  "autoupdate": false,
+  "share": "disabled",
+
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:${OLLAMA_PORT}/v1"
+      },
+      "models": {
+        "qwen-agent": {
+          "name": "qwen-agent (main coding model)",
+          "tool_call": true,
+          "reasoning": true,
+          "temperature": true,
+          "limit": { "context": ${AGENT_CTX}, "output": ${AGENT_MAX_OUTPUT} }
+        },
+        "gemma-fast": {
+          "name": "gemma-fast (fast, no thinking)",
+          "tool_call": true,
+          "reasoning": false,
+          "temperature": true,
+          "limit": { "context": ${FAST_CTX}, "output": 8192 },
+          "options": { "reasoningEffort": "none" }
+        },
+        "gemma-think": {
+          "id": "gemma-fast",
+          "name": "gemma-think (fast model, thinking on)",
+          "tool_call": true,
+          "reasoning": true,
+          "temperature": true,
+          "limit": { "context": ${FAST_CTX}, "output": 16384 },
+          "options": { "reasoningEffort": "high" }
+        },
+        "qwen-smart": {
+          "name": "qwen-smart (chat settings)",
+          "tool_call": true,
+          "reasoning": true,
+          "temperature": true,
+          "limit": { "context": ${SMART_CTX}, "output": 16384 }
+        }
+      }
+    }
+  },
+
+  "mcp": {
+    "searxng": {
+      "type": "local",
+      "command": ["{env:LOCAL_AI_ROOT}/agents/mcp/node_modules/.bin/mcp-searxng"],
+      "environment": {
+        "SEARXNG_URL": "http://127.0.0.1:${SEARXNG_PORT}"
+      },
+      "enabled": true
+    }
+  }
+}
